@@ -1,0 +1,2 @@
+import mongoose from 'mongoose';
+export default mongoose.model('User',new mongoose.Schema({name:{type:String,required:true},email:{type:String,required:true,unique:true,lowercase:true},password:{type:String,required:true,select:false},phone:String,roomNumber:String,block:String,role:{type:String,enum:['resident','admin'],default:'resident'}},{timestamps:true}));
