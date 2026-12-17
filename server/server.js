@@ -49,7 +49,3 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 app.use((req,res)=>res.status(404).json({message:'Not found'}));app.use((err,req,res,next)=>{const status=err.code===11000?409:err.name==='ValidationError'?400:err.status||500;res.status(status).json({message:status===500?'Server error':err.code===11000?'Record already exists':err.message});});await connect();app.listen(process.env.PORT||5000,()=>console.log('Resifix API running'));
-void classify('Sparks from a wall socket', 'An electrical outlet is sparking and smells of smoke.').then(
-  ({classificationSource,category,priority,fallbackReason}) =>
-    console.log('ResiFix classifier check:',classificationSource,category,priority,fallbackReason||'ok')
-).catch(()=>console.warn('ResiFix classifier check: unavailable'));
