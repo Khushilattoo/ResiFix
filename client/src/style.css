@@ -16,3 +16,8 @@ td:last-child a{font-weight:bold;color:#156562}
 .feedback p{margin:6px 0 14px}
 .feedback p:empty{margin:0}
 @media(max-width:580px){header{gap:6px;padding:0 8px}.homeLink{font-size:13px;gap:5px}.menu{padding:6px}header .identity{gap:5px;padding-right:5px}header .identity svg{display:none}header strong{max-width:21vw;font-size:13px}.feedback{padding:10px}.stars button{padding:6px}}
+
+.classification .source{display:inline-block;font-size:13px;font-weight:600;background:#e9edf2;color:#405266;padding:5px 10px;border-radius:20px}
+.classification .ai{background:#d6f4e8;color:#095a41}
+.classification .keywords{background:#ffedc8;color:#814607}
+.classification small{display:block;margin-top:8px;line-height:1.5}
