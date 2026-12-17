@@ -1,6 +1,8 @@
+import { fileURLToPath } from 'node:url';
 import 'dotenv/config';import express from 'express';import cors from 'cors';import cookieParser from 'cookie-parser';import rateLimit from 'express-rate-limit';import bcrypt from 'bcryptjs';import jwt from 'jsonwebtoken';import {randomUUID} from 'node:crypto';import mongoose from 'mongoose';import connect from './config/db.js';import User from './models/User.js';import Complaint,{categories,priorities,statuses} from './models/Complaint.js';import Announcement from './models/Announcement.js';import auth from './middleware/authMiddleware.js';import role from './middleware/roleMiddleware.js';import classify from './services/aiService.js';
-const app=express(), origin=process.env.CLIENT_URL||'http://localhost:5173';
+const app=express(), origin=process.env.CLIENT_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:5173';
 if(!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw Error('Set JWT_SECRET to at least 32 characters');
+if (process.env.RENDER_EXTERNAL_URL) app.set('trust proxy', 1);
 app.use(cors({origin,credentials:true}));app.use(express.json({limit:'32kb'}));app.use(cookieParser());
 // Origin validation protects cookie-authenticated mutations against CSRF.
 app.use((req,res,next)=>['GET','HEAD','OPTIONS'].includes(req.method)||req.get('origin')===origin?next():res.status(403).json({message:'Invalid request origin'}));
@@ -22,4 +24,13 @@ async function dashboard(filter={}){const complaints=await ordered(filter);retur
 app.get('/api/resident/dashboard',resident,wrap(async(req,res)=>res.json(await dashboard({resident:req.user.id}))));app.use('/api/admin',admin);
 app.get('/api/admin/dashboard',wrap(async(req,res)=>res.json({...await dashboard(),residents:await User.countDocuments({role:'resident'})})));app.get('/api/admin/residents',wrap(async(req,res)=>res.json(await User.find({role:'resident'}).sort('-createdAt'))));app.get('/api/admin/residents/:id',wrap(async(req,res)=>res.json({user:await find(User,req.params.id,{role:'resident'}),complaints:await ordered({resident:req.params.id})})));app.get('/api/admin/complaints',wrap(async(req,res)=>res.json(await ordered())));app.get('/api/admin/complaints/:id',wrap(async(req,res)=>res.json(await find(Complaint,req.params.id))));app.patch('/api/admin/complaints/:id',wrap(async(req,res)=>{const c=await find(Complaint,req.params.id);for(const [key,values] of Object.entries({status:statuses,category:categories,priority:priorities})){if(req.body[key]!==undefined){if(!values.includes(req.body[key]))fail('Invalid '+key);c[key]=req.body[key];}}if(req.body.resolutionRemarks!==undefined){if(typeof req.body.resolutionRemarks!=='string'||req.body.resolutionRemarks.length>5000)fail('Invalid remarks');c.resolutionRemarks=req.body.resolutionRemarks;}c.resolvedAt=c.status==='Resolved'?(c.resolvedAt||new Date()):null;res.json(await c.save());}));
 const announcementFields=b=>({title:str(b.title),description:str(b.description,5000)});app.post('/api/admin/announcements',wrap(async(req,res)=>res.status(201).json(await Announcement.create({...announcementFields(req.body),createdBy:req.user.id}))));app.put('/api/admin/announcements/:id',wrap(async(req,res)=>{const a=await find(Announcement,req.params.id);Object.assign(a,announcementFields(req.body));res.json(await a.save());}));app.delete('/api/admin/announcements/:id',wrap(async(req,res)=>{await (await find(Announcement,req.params.id)).deleteOne();res.json({message:'Deleted'});}));
+app.get('/healthz', (req, res) => res.sendStatus(mongoose.connection.readyState === 1 ? 200 : 503));
+if (process.env.NODE_ENV === 'production') {
+  const dist = fileURLToPath(new URL('../client/dist/', import.meta.url));
+  app.use(express.static(dist));
+  app.get('*', (req, res, next) => {
+    if (/^\/api(?:\/|$)/.test(req.path) || !req.accepts('html')) return next();
+    res.sendFile('index.html', { root: dist });
+  });
+}
 app.use((req,res)=>res.status(404).json({message:'Not found'}));app.use((err,req,res,next)=>{const status=err.code===11000?409:err.name==='ValidationError'?400:err.status||500;res.status(status).json({message:status===500?'Server error':err.code===11000?'Record already exists':err.message});});await connect();app.listen(process.env.PORT||5000,()=>console.log('Resifix API running'));
