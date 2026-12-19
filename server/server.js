@@ -1,4 +1,7 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
 import 'dotenv/config';import express from 'express';import cors from 'cors';import cookieParser from 'cookie-parser';import rateLimit from 'express-rate-limit';import bcrypt from 'bcryptjs';import jwt from 'jsonwebtoken';import {randomUUID} from 'node:crypto';import mongoose from 'mongoose';import connect from './config/db.js';import User from './models/User.js';import Complaint,{categories,priorities,statuses} from './models/Complaint.js';import Announcement from './models/Announcement.js';import auth from './middleware/authMiddleware.js';import role from './middleware/roleMiddleware.js';import classify from './services/aiService.js';
 const app=express();
 const staticOrigin=process.env.STATIC_CLIENT_URL && new URL(process.env.STATIC_CLIENT_URL).origin;
@@ -77,6 +80,33 @@ const announcementFields=b=>({title:str(b.title),description:str(b.description,5
 app.get('/healthz', (req, res) => res.sendStatus(mongoose.connection.readyState === 1 ? 200 : 503));
 if (process.env.NODE_ENV === 'production') {
   const dist = fileURLToPath(new URL('../client/dist/', import.meta.url));
+  // Only the public Vite build is bundled. Sessions and API data are never embedded.
+  const read = asset => readFileSync(join(dist, asset), 'utf8');
+  const html = read('index.html')
+    .replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[\w.-]+\.css)">/g,
+      (tag, path) => {
+        const css = read(path);
+        return /<\/style/i.test(css) ? tag : '<style>' + css + '</style>';
+      })
+    .replace(/<script type="module" crossorigin src="(\/assets\/[\w.-]+\.js)"><\/script>/g,
+      (tag, path) => {
+        const js = read(path);
+        return /<\/script/i.test(js) ? tag : '<script type="module">' + js + '</script>';
+      });
+  const pages = {
+    identity: Buffer.from(html),
+    gzip: gzipSync(html),
+    br: brotliCompressSync(html, {params: {[constants.BROTLI_PARAM_QUALITY]: 5}})
+  };
+  app.get(['/', '/login', '/register'], (req, res) => {
+    const encoding = req.acceptsEncodings('br', 'gzip', 'identity');
+    if (!encoding) return res.sendStatus(406);
+    res.vary('Accept-Encoding');
+    if (encoding !== 'identity') res.set('Content-Encoding', encoding);
+    res.set('Cache-Control', 'private, max-age=3600, stale-while-revalidate=86400');
+    res.type('html').send(pages[encoding]);
+  });
+  app.use('/assets', express.static(join(dist, 'assets'), {immutable:true, maxAge:'1y'}));
   app.use(express.static(dist));
   app.get('*', (req, res, next) => {
     if (/^\/api(?:\/|$)/.test(req.path) || !req.accepts('html')) return next();
