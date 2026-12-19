@@ -16,3 +16,27 @@ services:
         generateValue: true
       - key: MONGO_URI
         sync: false
+      - key: STATIC_CLIENT_URL
+        fromService:
+          name: resifix-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
+  - type: web
+    name: resifix-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci --include=dev && VITE_API_URL="$BACKEND_URL/api" npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: BACKEND_URL
+        fromService:
+          name: resifix
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
