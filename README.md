@@ -172,8 +172,10 @@ npm install
 
 ### 3. Configure Environment Variables
 
-Create a `.env` file inside the `server` directory using `.env
+Create a `.env` file inside the `server` directory using `.env.example` as a template.
 
 ### 4. Live Demo
 
-https://resifix-hhsx.onrender.com/login
+[Open ResiFix](https://resifix-web.onrender.com/login) · [Original sign-in link](https://resifix-hhsx.onrender.com/login)
+
+The static site displays the sign-in form while the API starts. The first sign-in after inactivity may take longer. The two sites maintain separate sessions.
